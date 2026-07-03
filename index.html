@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>VoiceLedger</title>
+<meta name="theme-color" content="#0A0B0D" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="view" id="view-home" data-view="home">
+    <header class="topbar">
+      <span class="brand">VoiceLedger</span>
+      <div class="lang-toggle" id="lang-toggle" role="tablist" aria-label="Recording language">
+        <button class="lang-pill" data-lang="kn" role="tab">ಕನ್ನಡ</button>
+        <button class="lang-pill" data-lang="te" role="tab">తెలుగు</button>
+        <button class="lang-pill" data-lang="hi" role="tab">हिंदी</button>
+        <button class="lang-pill" data-lang="en" role="tab">English</button>
+      </div>
+    </header>
+
+    <div class="home-stage">
+      <div class="mic-wrap">
+        <button class="mic-btn" id="mic-btn" aria-label="Start recording">
+          <svg id="mic-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M19 11a7 7 0 0 1-14 0M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="mic-ring"></div>
+      </div>
+      <p class="mic-hint" id="mic-hint">Tap to record a transaction</p>
+    </div>
+
+    <!-- Editable transcription confirmation -->
+    <div class="sheet" id="confirm-sheet" hidden>
+      <div class="sheet-inner">
+        <p class="sheet-label" id="confirm-label">Confirm what you said</p>
+        <textarea class="confirm-box" id="confirm-text" rows="3" placeholder="Transcription will appear here…"></textarea>
+        <div class="sheet-row">
+          <button class="btn btn-ghost" id="confirm-cancel">Discard</button>
+          <button class="btn btn-primary" id="confirm-save">Confirm &amp; categorize</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Categorized preview before final save -->
+    <div class="sheet" id="review-sheet" hidden>
+      <div class="sheet-inner">
+        <p class="sheet-label">Review entry</p>
+        <div class="review-grid">
+          <label class="field">
+            <span>Column</span>
+            <select id="rev-column">
+              <option value="Income">Income</option>
+              <option value="Commission">Commission</option>
+              <option value="Expense">Expense</option>
+            </select>
+          </label>
+          <label class="field" id="rev-subtype-wrap">
+            <span>Expense type</span>
+            <select id="rev-subtype">
+              <option value="Raw Materials / COGS">Raw Materials / COGS</option>
+              <option value="Taxes">Taxes</option>
+              <option value="Operating Expense">Operating Expense</option>
+            </select>
+          </label>
+          <label class="field" id="rev-opcat-wrap">
+            <span>Operating category</span>
+            <select id="rev-opcat">
+              <option>Rent</option>
+              <option>Utilities</option>
+              <option>Transport</option>
+              <option>Marketing</option>
+              <option>Labor</option>
+              <option>Misc</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Amount (₹)</span>
+            <input type="number" id="rev-amount" inputmode="decimal" min="0" step="0.01" />
+          </label>
+          <label class="field">
+            <span>Date</span>
+            <input type="date" id="rev-date" />
+          </label>
+          <label class="field field-wide">
+            <span>Description</span>
+            <input type="text" id="rev-desc" maxlength="80" />
+          </label>
+        </div>
+        <div class="sheet-row">
+          <button class="btn btn-ghost" id="review-cancel">Discard</button>
+          <button class="btn btn-primary" id="review-save">Save entry</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view" id="view-dashboard" data-view="dashboard" hidden>
+    <header class="topbar">
+      <span class="brand">Dashboard</span>
+    </header>
+
+    <div class="range-toggle" id="range-toggle">
+      <button class="range-pill is-active" data-range="today">Today</button>
+      <button class="range-pill" data-range="week">This week</button>
+      <button class="range-pill" data-range="month">This month</button>
+      <button class="range-pill" data-range="custom">Custom</button>
+    </div>
+    <div class="custom-range" id="custom-range" hidden>
+      <input type="date" id="range-from" />
+      <span>to</span>
+      <input type="date" id="range-to" />
+    </div>
+
+    <div class="hero-card">
+      <p class="hero-label" id="pl-label">Profit</p>
+      <p class="hero-number" id="net-profit-number">₹0</p>
+      <p class="hero-sub">Net result for selected range</p>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><span class="stat-label">Total Income</span><span class="stat-value" id="stat-income">₹0</span></div>
+      <div class="stat-card"><span class="stat-label">Total Commission</span><span class="stat-value" id="stat-commission">₹0</span></div>
+      <div class="stat-card"><span class="stat-label">Gross Profit</span><span class="stat-value" id="stat-gross">₹0</span></div>
+      <div class="stat-card"><span class="stat-label">Total Expenses</span><span class="stat-value" id="stat-expenses">₹0</span></div>
+    </div>
+
+    <div class="card chart-card">
+      <p class="card-title">Expense breakdown</p>
+      <canvas id="expense-pie" height="220"></canvas>
+      <p class="empty-note" id="pie-empty" hidden>No expenses in this range yet</p>
+    </div>
+  </section>
+
+  <!-- ============ LOG ============ -->
+  <section class="view" id="view-log" data-view="log" hidden>
+    <header class="topbar">
+      <span class="brand">Transaction Log</span>
+    </header>
+
+    <div class="filters">
+      <div class="custom-range">
+        <input type="date" id="log-from" />
+        <span>to</span>
+        <input type="date" id="log-to" />
+      </div>
+      <select id="log-column-filter">
+        <option value="">All columns</option>
+        <option value="Income">Income</option>
+        <option value="Commission">Commission</option>
+        <option value="Expense">Expense</option>
+      </select>
+      <select id="log-subtype-filter">
+        <option value="">All expense types</option>
+        <option value="Raw Materials / COGS">Raw Materials / COGS</option>
+        <option value="Taxes">Taxes</option>
+        <option value="Operating Expense">Operating Expense</option>
+      </select>
+    </div>
+
+    <div class="tx-list" id="tx-list"></div>
+    <p class="empty-note" id="log-empty" hidden>No transactions match these filters</p>
+  </section>
+
+  <!-- ============ LEDGER ============ -->
+  <section class="view" id="view-ledger" data-view="ledger" hidden>
+    <header class="topbar">
+      <span class="brand">Ledger</span>
+    </header>
+    <div class="ledger-body" id="ledger-body"></div>
+  </section>
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <nav class="bottom-nav">
+    <button class="nav-btn is-active" data-view="home">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-7.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" data-view="dashboard">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 19V10M11 19V5M18 19v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <button class="nav-btn" data-view="log">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Log</span>
+    </button>
+    <button class="nav-btn" data-view="ledger">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M10 10v10" stroke="currentColor" stroke-width="1.6"/></svg>
+      <span>Ledger</span>
+    </button>
+  </nav>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
