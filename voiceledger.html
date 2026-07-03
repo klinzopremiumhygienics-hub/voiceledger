@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>VoiceLedger (Local)</title>
+<meta name="theme-color" content="#0A0B0D" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+/* ===== Design tokens ===== */
+:root {
+  --bg: #0A0B0D;
+  --surface: #16181C;
+  --surface-2: #1E2126;
+  --border: #262A30;
+  --text: #F2F3F0;
+  --text-secondary: #8D9096;
+  --text-faint: #5C5F66;
+  --accent: #00E6A0;
+  --accent-strong: #00FFB2;
+  --accent-dim: rgba(0, 230, 160, 0.12);
+  --danger: #FF6B6B;
+  --danger-dim: rgba(255, 107, 107, 0.12);
+  --gold: #E8B84B;
+  --purple: #B892FF;
+
+  --radius-lg: 20px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --radius-pill: 999px;
+
+  --font-display: 'Poppins', sans-serif;
+  --font-body: 'Inter', sans-serif;
+
+  --nav-h: 76px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: contain;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ===== App shell ===== */
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  position: relative;
+  padding-bottom: var(--nav-h);
+}
+
+.view {
+  padding: 20px 20px 32px;
+  min-height: calc(100dvh - var(--nav-h));
+  animation: fade-in 0.25s ease;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0 20px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.badge-local {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.badge-local.is-live {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.icon-btn svg { width: 17px; height: 17px; }
+.icon-btn:hover { color: var(--accent); }
+
+.settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-faint);
+  margin: 2px 0 0;
+}
+
+/* ===== Language toggle ===== */
+.lang-toggle {
+  display: flex;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 4px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.lang-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lang-pill.is-active {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ===== Home / mic ===== */
+.home-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 46vh;
+  gap: 20px;
+}
+
+.mic-wrap {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mic-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent-dim);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.mic-btn {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(160deg, var(--accent-strong), #00B482);
+  color: #04120C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 0 0 0 rgba(0, 230, 160, 0.4), 0 10px 30px -6px rgba(0, 230, 160, 0.35);
+  transition: transform 0.12s ease, box-shadow 0.2s ease;
+  z-index: 1;
+}
+
+.mic-btn svg { width: 46px; height: 46px; }
+
+.mic-btn:active { transform: scale(0.94); }
+
+.mic-btn.is-recording {
+  background: linear-gradient(160deg, var(--danger), #C93E3E);
+  color: #1A0808;
+  animation: pulse-record 1.4s ease-in-out infinite;
+}
+
+.mic-btn.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.mic-btn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@keyframes pulse-record {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.45), 0 10px 30px -6px rgba(255,107,107,0.4); }
+  50% { box-shadow: 0 0 0 16px rgba(255, 107, 107, 0), 0 10px 30px -6px rgba(255,107,107,0.4); }
+}
+
+.mic-hint {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin: 0;
+  text-align: center;
+  max-width: 320px;
+}
+
+.type-fallback {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.type-fallback input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.type-fallback button {
+  border: none;
+  background: var(--surface-2);
+  color: var(--accent);
+  border-radius: var(--radius-pill);
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== Bottom sheets ===== */
+.sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  animation: sheet-up 0.25s ease;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.sheet-inner {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 22px 22px 0 0;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -20px 40px -20px rgba(0,0,0,0.6);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.sheet-label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+}
+
+.confirm-box {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  padding: 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 90px;
+}
+
+.confirm-box:focus, select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.sheet-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.btn {
+  flex: 1;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.btn:active { transform: scale(0.98); }
+
+.btn-primary { background: var(--accent); color: #04140D; }
+.btn-ghost { background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border); }
+.btn[disabled] { opacity: 0.5; pointer-events: none; }
+
+.review-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.field-wide { grid-column: 1 / -1; }
+.field input, .field select {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* ===== Toast ===== */
+.toast {
+  position: fixed;
+  bottom: calc(var(--nav-h) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 12px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  z-index: 60;
+  max-width: 90%;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.toast.is-error { border-color: var(--danger); color: var(--danger); }
+
+/* ===== Dashboard ===== */
+.range-toggle {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+.range-pill {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.range-pill.is-active { background: var(--accent-dim); color: var(--accent); border-color: transparent; }
+
+.custom-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.custom-range input {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  color: var(--text);
+  flex: 1;
+}
+
+.hero-card {
+  background: radial-gradient(120% 140% at 20% 0%, var(--surface-2), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px 22px;
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-card::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 220px;
+  height: 220px;
+  background: var(--accent);
+  filter: blur(90px);
+  opacity: 0.18;
+  border-radius: 50%;
+}
+
+.hero-label {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.hero-number {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 42px;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+
+.hero-number.is-loss { color: var(--danger); }
+
+.hero-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-label { font-size: 12px; color: var(--text-secondary); }
+.stat-value { font-family: var(--font-display); font-weight: 700; font-size: 19px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+}
+
+.card-title {
+  margin: 0 0 14px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.empty-note {
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 13px;
+  padding: 20px 0;
+}
+
+/* ===== Log ===== */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.filters select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.tx-list { display: flex; flex-direction: column; gap: 10px; }
+
+.tx-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tx-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tx-desc { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-meta { font-size: 12px; color: var(--text-faint); }
+
+.tx-amount { font-family: var(--font-display); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.tx-amount.is-income { color: var(--accent); }
+.tx-amount.is-expense { color: var(--danger); }
+.tx-amount.is-commission { color: var(--gold); }
+
+.tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  margin-top: 2px;
+  width: fit-content;
+}
+
+.tx-del {
+  border: none;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px 6px;
+}
+.tx-del:hover { color: var(--danger); }
+
+/* ===== Ledger ===== */
+.ledger-group {
+  margin-bottom: 18px;
+}
+
+.ledger-group-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+
+.ledger-group-total { color: var(--accent); font-size: 16px; }
+
+.ledger-sub {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ledger-sub strong { color: var(--text); }
+
+/* ===== Bottom nav ===== */
+.bottom-nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  height: var(--nav-h);
+  background: rgba(22, 24, 28, 0.92);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 30;
+}
+
+.nav-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nav-btn svg { width: 22px; height: 22px; }
+.nav-btn.is-active { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="view" id="view-home" data-view="home">
+    <header class="topbar">
+      <span class="brand">VoiceLedger <span class="badge-local" id="ai-status-badge">Offline</span></span>
+      <div class="topbar-right">
+        <div class="lang-toggle" id="lang-toggle" role="tablist" aria-label="Recording language">
+          <button class="lang-pill" data-lang="kn" role="tab">ಕನ್ನಡ</button>
+          <button class="lang-pill" data-lang="te" role="tab">తెలుగు</button>
+          <button class="lang-pill" data-lang="hi" role="tab">हिंदी</button>
+          <button class="lang-pill" data-lang="en" role="tab">English</button>
+        </div>
+        <button class="icon-btn" id="settings-btn" aria-label="API key settings" title="API key settings">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V20a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H4a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H10a1.7 1.7 0 0 0 1-1.55V4a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V10a1.7 1.7 0 0 0 1.55 1H20a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="home-stage">
+      <div class="mic-wrap">
+        <button class="mic-btn" id="mic-btn" aria-label="Start recording">
+          <svg id="mic-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M19 11a7 7 0 0 1-14 0M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <div class="mic-ring"></div>
+      </div>
+      <p class="mic-hint" id="mic-hint">Tap to record a transaction</p>
+      <div class="type-fallback">
+        <input type="text" id="type-input" placeholder="…or type it instead" />
+        <button id="type-submit">Use text</button>
+      </div>
+    </div>
+
+    <!-- Editable transcription confirmation -->
+    <div class="sheet" id="confirm-sheet" hidden>
+      <div class="sheet-inner">
+        <p class="sheet-label" id="confirm-label">Confirm what you said</p>
+        <textarea class="confirm-box" id="confirm-text" rows="3" placeholder="Transcription will appear here…"></textarea>
+        <div class="sheet-row">
+          <button class="btn btn-ghost" id="confirm-cancel">Discard</button>
+          <button class="btn btn-primary" id="confirm-save">Confirm &amp; categorize</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Categorized preview before final save -->
+    <div class="sheet" id="review-sheet" hidden>
+      <div class="sheet-inner">
+        <p class="sheet-label">Review entry</p>
+        <div class="review-grid">
+          <label class="field">
+            <span>Column</span>
+            <select id="rev-column">
+              <option value="Income">Income</option>
+              <option value="Commission">Commission</option>
+              <option value="Expense">Expense</option>
+            </select>
+          </label>
+          <label class="field" id="rev-subtype-wrap">
+            <span>Expense type</span>
+            <select id="rev-subtype">
+              <option value="Raw Materials / COGS">Raw Materials / COGS</option>
+              <option value="Taxes">Taxes</option>
+              <option value="Operating Expense">Operating Expense</option>
+            </select>
+          </label>
+          <label class="field" id="rev-opcat-wrap">
+            <span>Operating category</span>
+            <select id="rev-opcat">
+              <option>Rent</option>
+              <option>Utilities</option>
+              <option>Transport</option>
+              <option>Marketing</option>
+              <option>Labor</option>
+              <option>Misc</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Amount (₹)</span>
+            <input type="number" id="rev-amount" inputmode="decimal" min="0" step="0.01" />
+          </label>
+          <label class="field">
+            <span>Date</span>
+            <input type="date" id="rev-date" />
+          </label>
+          <label class="field field-wide">
+            <span>Description</span>
+            <input type="text" id="rev-desc" maxlength="80" />
+          </label>
+        </div>
+        <div class="sheet-row">
+          <button class="btn btn-ghost" id="review-cancel">Discard</button>
+          <button class="btn btn-primary" id="review-save">Save entry</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- API key settings -->
+    <div class="sheet" id="settings-sheet" hidden>
+      <div class="sheet-inner">
+        <p class="sheet-label">AI setup (optional)</p>
+        <div class="settings-col">
+          <label class="field field-wide">
+            <span>Gemini API key</span>
+            <input type="password" id="settings-gemini" placeholder="AIza…" autocomplete="off" />
+          </label>
+          <label class="field field-wide">
+            <span>Groq API key (fallback, optional)</span>
+            <input type="password" id="settings-groq" placeholder="gsk_…" autocomplete="off" />
+          </label>
+          <p class="settings-note">
+            Keys are saved only in this browser's local storage and are sent directly from your
+            browser straight to Google's / Groq's servers — never to me, never to any other server.
+            Anyone with access to this browser or this file's page source could read them, so don't
+            share this file or this device once keys are added. Leave both blank to keep using the
+            free offline keyword-guessing mode.
+          </p>
+        </div>
+        <div class="sheet-row">
+          <button class="btn btn-ghost" id="settings-clear">Clear keys</button>
+          <button class="btn btn-primary" id="settings-save">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+  </section>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view" id="view-dashboard" data-view="dashboard" hidden>
+    <header class="topbar">
+      <span class="brand">Dashboard</span>
+    </header>
+
+    <div class="range-toggle" id="range-toggle">
+      <button class="range-pill is-active" data-range="today">Today</button>
+      <button class="range-pill" data-range="week">This week</button>
+      <button class="range-pill" data-range="month">This month</button>
+      <button class="range-pill" data-range="custom">Custom</button>
+    </div>
+    <div class="custom-range" id="custom-range" hidden>
+      <input type="date" id="range-from" />
+      <span>to</span>
+      <input type="date" id="range-to" />
+    </div>
+
+    <div class="hero-card">
+      <p class="hero-label" id="pl-label">Profit</p>
+      <p class="hero-number" id="net-profit-number">₹0</p>
+      <p class="hero-sub">Net result for selected range</p>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><span class="stat-label">Total Income</span><span class="stat-value" id="stat-income">₹0</span></div>
+      <div class="stat-card"><span class="stat-label">Total Commission</span><span class="stat-value" id="stat-commission">₹0</span></div>
+      <div class="stat-card"><span class="stat-label">Gross Profit</span><span class="stat-value" id="stat-gross">₹0</span></div>
+      <div class="stat-card"><span class="stat-label">Total Expenses</span><span class="stat-value" id="stat-expenses">₹0</span></div>
+    </div>
+
+    <div class="card chart-card">
+      <p class="card-title">Expense breakdown</p>
+      <canvas id="expense-pie" height="220"></canvas>
+      <p class="empty-note" id="pie-empty" hidden>No expenses in this range yet</p>
+    </div>
+  </section>
+
+  <!-- ============ LOG ============ -->
+  <section class="view" id="view-log" data-view="log" hidden>
+    <header class="topbar">
+      <span class="brand">Transaction Log</span>
+    </header>
+
+    <div class="filters">
+      <div class="custom-range">
+        <input type="date" id="log-from" />
+        <span>to</span>
+        <input type="date" id="log-to" />
+      </div>
+      <select id="log-column-filter">
+        <option value="">All columns</option>
+        <option value="Income">Income</option>
+        <option value="Commission">Commission</option>
+        <option value="Expense">Expense</option>
+      </select>
+      <select id="log-subtype-filter">
+        <option value="">All expense types</option>
+        <option value="Raw Materials / COGS">Raw Materials / COGS</option>
+        <option value="Taxes">Taxes</option>
+        <option value="Operating Expense">Operating Expense</option>
+      </select>
+    </div>
+
+    <div class="tx-list" id="tx-list"></div>
+    <p class="empty-note" id="log-empty" hidden>No transactions match these filters</p>
+  </section>
+
+  <!-- ============ LEDGER ============ -->
+  <section class="view" id="view-ledger" data-view="ledger" hidden>
+    <header class="topbar">
+      <span class="brand">Ledger</span>
+    </header>
+    <div class="ledger-body" id="ledger-body"></div>
+  </section>
+
+  <!-- ============ BOTTOM NAV ============ -->
+  <nav class="bottom-nav">
+    <button class="nav-btn is-active" data-view="home">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-7.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" data-view="dashboard">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 19V10M11 19V5M18 19v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Dashboard</span>
+    </button>
+    <button class="nav-btn" data-view="log">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h14M5 18h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>Log</span>
+    </button>
+    <button class="nav-btn" data-view="ledger">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M10 10v10" stroke="currentColor" stroke-width="1.6"/></svg>
+      <span>Ledger</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ===== Constants =====
+  const STORAGE_KEY_TX = "voiceledger.transactions.v1";
+  const STORAGE_KEY_LANG = "voiceledger.language.v1";
+  const STORAGE_KEY_GEMINI = "voiceledger.geminiKey.v1";
+  const STORAGE_KEY_GROQ = "voiceledger.groqKey.v1";
+  const LANG_NAMES = { kn: "Kannada", te: "Telugu", hi: "Hindi", en: "English" };
+  const LANG_BCP47 = { kn: "kn-IN", te: "te-IN", hi: "hi-IN", en: "en-IN" };
+  const OP_CATEGORIES = ["Rent", "Utilities", "Transport", "Marketing", "Labor", "Misc"];
+
+  // ===== API key helpers (client-side only — never leaves the browser except
+  // straight to Google/Groq's own endpoints) =====
+  function getGeminiKey() { return (localStorage.getItem(STORAGE_KEY_GEMINI) || "").trim(); }
+  function getGroqKey() { return (localStorage.getItem(STORAGE_KEY_GROQ) || "").trim(); }
+
+  // ===== State =====
+  let transactions = loadTransactions();
+  let currentLanguage = localStorage.getItem(STORAGE_KEY_LANG) || "en";
+  let recognition = null;
+  let isRecording = false;
+  let pendingCategorization = null;
+  let dashboardRange = "today";
+  let pieChart = null;
+
+  // ===== Persistence helpers =====
+  function loadTransactions() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_TX);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveTransactions() {
+    localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
+  }
+
+  function todayISO() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function formatCurrency(n) {
+    const sign = n < 0 ? "-" : "";
+    const abs = Math.abs(Math.round(n));
+    return `${sign}₹${abs.toLocaleString("en-IN")}`;
+  }
+
+  // ===== DOM refs =====
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  const micBtn = $("#mic-btn");
+  const micHint = $("#mic-hint");
+  const confirmSheet = $("#confirm-sheet");
+  const confirmText = $("#confirm-text");
+  const confirmLabel = $("#confirm-label");
+  const reviewSheet = $("#review-sheet");
+  const toastEl = $("#toast");
+
+  // ===== Navigation =====
+  function switchView(name) {
+    $$(".view").forEach((v) => (v.hidden = v.dataset.view !== name));
+    $$(".nav-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.view === name));
+    if (name === "dashboard") renderDashboard();
+    if (name === "log") renderLog();
+    if (name === "ledger") renderLedger();
+  }
+
+  $$(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  // ===== Toast =====
+  let toastTimer = null;
+  function showToast(message, isError = false) {
+    toastEl.textContent = message;
+    toastEl.hidden = false;
+    toastEl.classList.toggle("is-error", isError);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.hidden = true;
+    }, 3200);
+  }
+
+  // ===== Language toggle =====
+  function setLanguage(lang) {
+    currentLanguage = lang;
+    localStorage.setItem(STORAGE_KEY_LANG, lang);
+    $$(".lang-pill").forEach((p) => p.classList.toggle("is-active", p.dataset.lang === lang));
+  }
+
+  $$(".lang-pill").forEach((pill) => {
+    pill.addEventListener("click", () => setLanguage(pill.dataset.lang));
+  });
+  setLanguage(currentLanguage);
+
+  // ===== Settings sheet (API keys) =====
+  const settingsSheet = $("#settings-sheet");
+  const aiStatusBadge = $("#ai-status-badge");
+
+  function refreshAiStatusBadge() {
+    const hasGemini = Boolean(getGeminiKey());
+    const hasGroq = Boolean(getGroqKey());
+    if (hasGemini) {
+      aiStatusBadge.textContent = hasGroq ? "Gemini + Groq" : "Gemini live";
+      aiStatusBadge.classList.add("is-live");
+    } else if (hasGroq) {
+      aiStatusBadge.textContent = "Groq live";
+      aiStatusBadge.classList.add("is-live");
+    } else {
+      aiStatusBadge.textContent = "Offline";
+      aiStatusBadge.classList.remove("is-live");
+    }
+  }
+
+  $("#settings-btn").addEventListener("click", () => {
+    $("#settings-gemini").value = getGeminiKey();
+    $("#settings-groq").value = getGroqKey();
+    settingsSheet.hidden = false;
+  });
+
+  $("#settings-save").addEventListener("click", () => {
+    localStorage.setItem(STORAGE_KEY_GEMINI, $("#settings-gemini").value.trim());
+    localStorage.setItem(STORAGE_KEY_GROQ, $("#settings-groq").value.trim());
+    refreshAiStatusBadge();
+    settingsSheet.hidden = true;
+    showToast("Keys saved to this browser.");
+  });
+
+  $("#settings-clear").addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEY_GEMINI);
+    localStorage.removeItem(STORAGE_KEY_GROQ);
+    $("#settings-gemini").value = "";
+    $("#settings-groq").value = "";
+    refreshAiStatusBadge();
+    settingsSheet.hidden = true;
+    showToast("Keys cleared. Back to offline mode.");
+  });
+
+  refreshAiStatusBadge();
+
+  // ===== Recording =====
+  // Two modes, chosen automatically based on whether a Gemini key is set:
+  //   1) Gemini key present  -> record real audio (MediaRecorder) and send it
+  //      straight to Gemini 2.5 Flash for transcription, same as the original
+  //      backend did, just called directly from the browser.
+  //   2) No Gemini key       -> use the browser's built-in speech recognition
+  //      (free, no key, no network call to any AI provider).
+  const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let mediaRecorder = null;
+  let audioChunks = [];
+
+  function startRecording() {
+    if (getGeminiKey()) startAudioRecording();
+    else startSpeechRecognition();
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && isRecording) {
+      mediaRecorder.stop();
+    } else if (recognition && isRecording) {
+      recognition.stop();
+    }
+  }
+
+  micBtn.addEventListener("click", () => {
+    if (isRecording) stopRecording();
+    else startRecording();
+  });
+
+  // --- Mode 1: real audio -> Gemini transcription ---
+  async function startAudioRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+      mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      mediaRecorder.addEventListener("dataavailable", (e) => {
+        if (e.data.size > 0) audioChunks.push(e.data);
+      });
+      mediaRecorder.addEventListener("stop", () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        handleAudioRecordingComplete(blob);
+      });
+
+      mediaRecorder.start();
+      isRecording = true;
+      micBtn.classList.add("is-recording");
+      micBtn.setAttribute("aria-label", "Stop recording");
+      micHint.textContent = "Recording… tap to stop";
+    } catch (err) {
+      console.error(err);
+      showToast("Microphone access denied or unavailable.", true);
+    }
+  }
+
+  async function handleAudioRecordingComplete(blob) {
+    isRecording = false;
+    micBtn.classList.remove("is-recording");
+    micBtn.classList.add("is-busy");
+    micHint.textContent = "Transcribing with Gemini…";
+    try {
+      const text = await transcribeAudioWithGemini(blob, currentLanguage, getGeminiKey());
+      openConfirmSheet(text);
+    } catch (err) {
+      console.error(err);
+      showToast(err.message || "Gemini transcription failed. Try again or type it in.", true);
+    } finally {
+      micBtn.classList.remove("is-busy");
+      micHint.textContent = "Tap to record a transaction";
+    }
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = () => reject(new Error("Could not read audio"));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function transcribeAudioWithGemini(blob, langCode, apiKey) {
+    const languageName = LANG_NAMES[langCode] || "English";
+    const base64Audio = await blobToBase64(blob);
+    const mimeType = (blob.type || "audio/webm").split(";")[0];
+
+    const body = {
+      contents: [
+        {
+          parts: [
+            {
+              text: `Transcribe this audio exactly as spoken. The speaker is most likely speaking ${languageName}, possibly code-switching with English. Return ONLY the transcription text, in the original language/script it was spoken in — no translation, no commentary, no quotation marks.`,
+            },
+            { inline_data: { mime_type: mimeType, data: base64Audio } },
+          ],
+        },
+      ],
+      generationConfig: { temperature: 0.1 },
+    };
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Gemini transcription failed (${res.status}): ${errText.slice(0, 160)}`);
+    }
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim();
+    if (!text) throw new Error("Gemini returned no transcription text");
+    return text;
+  }
+
+  // --- Mode 2: browser speech recognition (no key needed) ---
+  function startSpeechRecognition() {
+    if (!SpeechRecognitionImpl) {
+      showToast("No Gemini key set and this browser has no built-in speech recognition — type your transaction below instead.", true);
+      return;
+    }
+    try {
+      recognition = new SpeechRecognitionImpl();
+      recognition.lang = LANG_BCP47[currentLanguage] || "en-IN";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        openConfirmSheet(text);
+      };
+      recognition.onerror = (event) => {
+        console.error(event.error);
+        showToast("Couldn't hear that clearly. Try again or type it in.", true);
+      };
+      recognition.onend = () => {
+        isRecording = false;
+        micBtn.classList.remove("is-recording");
+        micHint.textContent = "Tap to record a transaction";
+      };
+
+      recognition.start();
+      isRecording = true;
+      micBtn.classList.add("is-recording");
+      micBtn.setAttribute("aria-label", "Stop recording");
+      micHint.textContent = "Listening… speak now (add a Gemini key in settings for better multilingual accuracy)";
+    } catch (err) {
+      console.error(err);
+      showToast("Microphone access denied or unavailable.", true);
+    }
+  }
+
+  // Manual text fallback (also useful for browsers without speech support)
+  $("#type-submit").addEventListener("click", () => {
+    const val = $("#type-input").value.trim();
+    if (!val) {
+      showToast("Type something first.", true);
+      return;
+    }
+    openConfirmSheet(val);
+    $("#type-input").value = "";
+  });
+  $("#type-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("#type-submit").click();
+  });
+
+  function openConfirmSheet(text) {
+    confirmLabel.textContent = `Confirm what you said (${LANG_NAMES[currentLanguage]})`;
+    confirmText.value = text || "";
+    confirmSheet.hidden = false;
+    confirmText.focus();
+  }
+
+  // ===== Confirm sheet =====
+  $("#confirm-cancel").addEventListener("click", () => {
+    confirmSheet.hidden = true;
+    confirmText.value = "";
+  });
+
+  $("#confirm-save").addEventListener("click", async () => {
+    const text = confirmText.value.trim();
+    if (!text) {
+      showToast("Please enter or confirm the transcription first.", true);
+      return;
+    }
+    const saveBtn = $("#confirm-save");
+    saveBtn.disabled = true;
+    const geminiKey = getGeminiKey();
+    const groqKey = getGroqKey();
+    let result;
+    if (geminiKey || groqKey) {
+      saveBtn.textContent = "Categorizing…";
+      try {
+        result = await categorizeWithFallback(text, currentLanguage, geminiKey, groqKey);
+      } catch (err) {
+        console.error(err);
+        showToast((err.message || "AI categorization failed") + " — used offline guess instead.", true);
+        result = localCategorize(text, currentLanguage);
+      }
+    } else {
+      result = localCategorize(text, currentLanguage);
+    }
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Confirm & categorize";
+
+    pendingCategorization = { ...result, description: result.description || text.slice(0, 80) };
+    confirmSheet.hidden = true;
+    openReviewSheet(pendingCategorization);
+  });
+
+  // ===== Gemini / Groq categorization (mirrors the original backend's prompt
+  // contract exactly, just called directly from the browser) =====
+  const CATEGORIZATION_SYSTEM_PROMPT = `You are a bookkeeping classifier for a single small business owner (e.g. a stall or shop owner). You will be given one transcribed voice note describing a single financial transaction, possibly in Kannada, Telugu, Hindi, or English (or code-switched between English and a regional language).
+
+Classify it into EXACTLY one of these columns:
+- "Income": any sales/revenue received.
+- "Commission": commission earned or paid (kept separate from Income).
+- "Expense": any expense. Every Expense MUST also get one subType:
+  - "Raw Materials / COGS"
+  - "Taxes"
+  - "Operating Expense"
+
+If subType is "Operating Expense", also set operatingCategory to the single best fit from: "Rent", "Utilities", "Transport", "Marketing", "Labor", "Misc".
+
+Also extract:
+- amount: the numeric amount mentioned, as a plain number (no currency symbols, no commas).
+- date: an ISO date (YYYY-MM-DD). If a relative date like "today", "yesterday" is mentioned, resolve it against the provided reference date. If no date is mentioned at all, use the reference date.
+- description: a short (under 8 words) plain-language description of the transaction, written in English regardless of the input language.
+- isCommissionNegative: true only if this is commission PAID OUT (an expense-like commission), false if commission EARNED/RECEIVED. Omit this field entirely unless column is "Commission".
+
+Respond with ONLY a single raw JSON object, no markdown fences, no commentary, matching exactly this shape:
+{
+  "column": "Income" | "Commission" | "Expense",
+  "subType": "Raw Materials / COGS" | "Taxes" | "Operating Expense" | null,
+  "operatingCategory": "Rent" | "Utilities" | "Transport" | "Marketing" | "Labor" | "Misc" | null,
+  "amount": number,
+  "date": "YYYY-MM-DD",
+  "description": string,
+  "isCommissionNegative": boolean | null
+}
+
+If you are not confident about a field, make the single most reasonable guess — never leave amount as 0 unless the text truly mentions no number, and never omit a field.`;
+
+  function buildCategorizationUserPrompt(text, languageSpoken, referenceDate) {
+    return `Reference date (today): ${referenceDate}\nLanguage spoken: ${languageSpoken}\nTranscribed transaction text: """${text}"""\n\nReturn only the JSON object described in the system instructions.`;
+  }
+
+  function extractJsonObject(rawText) {
+    if (!rawText) throw new Error("Empty model response");
+    const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const candidate = fenced ? fenced[1] : rawText;
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start === -1 || end === -1 || end < start) {
+      throw new Error("No JSON object found in model response");
+    }
+    return JSON.parse(candidate.slice(start, end + 1));
+  }
+
+  const VALID_COLUMNS = new Set(["Income", "Commission", "Expense"]);
+  const VALID_SUBTYPES = new Set(["Raw Materials / COGS", "Taxes", "Operating Expense"]);
+  const VALID_OP_CATEGORIES = new Set(["Rent", "Utilities", "Transport", "Marketing", "Labor", "Misc"]);
+
+  function validateCategorization(obj) {
+    if (!obj || typeof obj !== "object") throw new Error("Categorization result is not an object");
+    if (!VALID_COLUMNS.has(obj.column)) throw new Error(`Invalid column: ${obj.column}`);
+    if (obj.column === "Expense") {
+      if (!VALID_SUBTYPES.has(obj.subType)) throw new Error(`Invalid subType: ${obj.subType}`);
+      if (obj.subType === "Operating Expense" && !VALID_OP_CATEGORIES.has(obj.operatingCategory)) {
+        throw new Error(`Invalid operatingCategory: ${obj.operatingCategory}`);
+      }
+    }
+    const amount = Number(obj.amount);
+    if (!Number.isFinite(amount) || amount < 0) throw new Error(`Invalid amount: ${obj.amount}`);
+    if (typeof obj.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(obj.date)) {
+      throw new Error(`Invalid date: ${obj.date}`);
+    }
+    if (typeof obj.description !== "string" || obj.description.trim().length === 0) {
+      throw new Error("Missing description");
+    }
+    return {
+      column: obj.column,
+      subType: obj.column === "Expense" ? obj.subType : null,
+      operatingCategory: obj.column === "Expense" && obj.subType === "Operating Expense" ? obj.operatingCategory : null,
+      amount,
+      date: obj.date,
+      description: obj.description.trim(),
+      isCommissionNegative: obj.column === "Commission" ? Boolean(obj.isCommissionNegative) : null,
+    };
+  }
+
+  async function categorizeTextWithGemini(text, languageSpoken, referenceDate, apiKey) {
+    const body = {
+      system_instruction: { parts: [{ text: CATEGORIZATION_SYSTEM_PROMPT }] },
+      contents: [{ parts: [{ text: buildCategorizationUserPrompt(text, languageSpoken, referenceDate) }] }],
+      generationConfig: { temperature: 0, response_mime_type: "application/json" },
+    };
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    );
+    if (res.status === 429) {
+      const e = new Error("Gemini rate limit hit");
+      e.isRateLimit = true;
+      throw e;
+    }
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Gemini categorization failed (${res.status}): ${errText.slice(0, 160)}`);
+    }
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("");
+    return validateCategorization(extractJsonObject(rawText));
+  }
+
+  async function categorizeTextWithGroq(text, languageSpoken, referenceDate, apiKey) {
+    const body = {
+      model: "llama-3.3-70b-versatile",
+      temperature: 0,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: CATEGORIZATION_SYSTEM_PROMPT },
+        { role: "user", content: buildCategorizationUserPrompt(text, languageSpoken, referenceDate) },
+      ],
+    };
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Groq categorization failed (${res.status}): ${errText.slice(0, 160)}`);
+    }
+    const data = await res.json();
+    const rawText = data?.choices?.[0]?.message?.content;
+    return validateCategorization(extractJsonObject(rawText));
+  }
+
+  // Tries Gemini first; only falls back to Groq on a Gemini rate-limit (429),
+  // exactly like the original backend. If only one key is set, uses that one.
+  async function categorizeWithFallback(text, langCode, geminiKey, groqKey) {
+    const languageSpoken = LANG_NAMES[langCode] || "English";
+    const referenceDate = todayISO();
+    if (geminiKey) {
+      try {
+        return await categorizeTextWithGemini(text, languageSpoken, referenceDate, geminiKey);
+      } catch (err) {
+        if (!err.isRateLimit || !groqKey) throw err;
+        return await categorizeTextWithGroq(text, languageSpoken, referenceDate, groqKey);
+      }
+    }
+    return await categorizeTextWithGroq(text, languageSpoken, referenceDate, groqKey);
+  }
+
+  // ===== Local rule-based categorizer (replaces Gemini/Groq — runs fully offline) =====
+  function localCategorize(rawText, lang) {
+    const text = rawText.toLowerCase();
+
+    // Extract first number found (handles decimals, thousands with commas)
+    const numMatch = rawText.match(/[\d][\d,]*\.?\d*/);
+    let amount = 0;
+    if (numMatch) {
+      amount = parseFloat(numMatch[0].replace(/,/g, "")) || 0;
+    }
+
+    // Keyword banks across kn/te/hi/en (transliteration-ish + English business words)
+    const incomeWords = ["sold", "sale", "received", "income", "customer paid", "aaya", "milla", "vikri",
+      "amma", "maradiddu", "krayam", "viluvai", "mila", "ఆదాయం", "అమ్మ", "వచ్చింది", "ಮಾರಾಟ", "ಬಂತು", "आया", "बिक्री", "मिला"];
+    const commissionWords = ["commission", "brokerage", "dalali", "komishan", "కమిషన్", "ಕಮಿಷನ್", "कमीशन"];
+    const cogsWords = ["bought", "purchase", "raw material", "stock", "kondu", "konnanu", "కొన్న", "ಖರೀದಿ", "खरीद", "material"];
+    const taxWords = ["tax", "gst", "vat", "tax kattidu", "పన్ను", "ತೆರಿಗೆ", "टैक्स", "कर"];
+    const rentWords = ["rent", "bhade", "అద్దె", "ಬಾಡಿಗೆ", "किराया"];
+    const utilityWords = ["electricity", "current bill", "water bill", "utility", "కరెంట్", "ಕರೆಂಟ್", "बिजली"];
+    const transportWords = ["transport", "auto", "fuel", "petrol", "diesel", "రవాణా", "ಸಾರಿಗೆ", "परिवहन", "पेट्रोल"];
+    const marketingWords = ["marketing", "advertisement", "ad ", "ప్రకటన", "ಜಾಹೀರಾತು", "विज्ञापन"];
+    const laborWords = ["labor", "labour", "wages", "salary", "kooli", "కూలి", "ಕೂಲಿ", "मजदूरी", "वेतन"];
+
+    const hasAny = (words) => words.some((w) => text.includes(w));
+
+    let column = "Income";
+    let subType = null;
+    let operatingCategory = null;
+    let isCommissionNegative = false;
+
+    if (hasAny(commissionWords)) {
+      column = "Commission";
+      isCommissionNegative = text.includes("paid") || text.includes("gave");
+    } else if (hasAny(cogsWords)) {
+      column = "Expense";
+      subType = "Raw Materials / COGS";
+    } else if (hasAny(taxWords)) {
+      column = "Expense";
+      subType = "Taxes";
+    } else if (hasAny(rentWords)) {
+      column = "Expense";
+      subType = "Operating Expense";
+      operatingCategory = "Rent";
+    } else if (hasAny(utilityWords)) {
+      column = "Expense";
+      subType = "Operating Expense";
+      operatingCategory = "Utilities";
+    } else if (hasAny(transportWords)) {
+      column = "Expense";
+      subType = "Operating Expense";
+      operatingCategory = "Transport";
+    } else if (hasAny(marketingWords)) {
+      column = "Expense";
+      subType = "Operating Expense";
+      operatingCategory = "Marketing";
+    } else if (hasAny(laborWords)) {
+      column = "Expense";
+      subType = "Operating Expense";
+      operatingCategory = "Labor";
+    } else if (hasAny(incomeWords)) {
+      column = "Income";
+    } else if (text.includes("spent") || text.includes("paid") || text.includes("bought")) {
+      column = "Expense";
+      subType = "Operating Expense";
+      operatingCategory = "Misc";
+    }
+    // Default: Income (most common single-word amount entries at a stall are sales)
+
+    return {
+      column,
+      subType,
+      operatingCategory,
+      amount,
+      date: todayISO(),
+      description: rawText.trim().slice(0, 80),
+      isCommissionNegative,
+    };
+  }
+
+  // ===== Review sheet =====
+  function openReviewSheet(data) {
+    $("#rev-column").value = data.column;
+    $("#rev-subtype").value = data.subType || "Raw Materials / COGS";
+    $("#rev-opcat").value = data.operatingCategory || "Misc";
+    $("#rev-amount").value = data.amount ?? "";
+    $("#rev-date").value = data.date || todayISO();
+    $("#rev-desc").value = data.description || "";
+    updateReviewVisibility();
+    reviewSheet.hidden = false;
+  }
+
+  function updateReviewVisibility() {
+    const column = $("#rev-column").value;
+    const subType = $("#rev-subtype").value;
+    $("#rev-subtype-wrap").style.display = column === "Expense" ? "flex" : "none";
+    $("#rev-opcat-wrap").style.display = column === "Expense" && subType === "Operating Expense" ? "flex" : "none";
+  }
+
+  $("#rev-column").addEventListener("change", updateReviewVisibility);
+  $("#rev-subtype").addEventListener("change", updateReviewVisibility);
+
+  $("#review-cancel").addEventListener("click", () => {
+    reviewSheet.hidden = true;
+    pendingCategorization = null;
+  });
+
+  $("#review-save").addEventListener("click", () => {
+    const column = $("#rev-column").value;
+    const amount = parseFloat($("#rev-amount").value);
+    if (!Number.isFinite(amount) || amount < 0) {
+      showToast("Please enter a valid amount.", true);
+      return;
+    }
+    const tx = {
+      id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      date: $("#rev-date").value || todayISO(),
+      column,
+      subType: column === "Expense" ? $("#rev-subtype").value : null,
+      operatingCategory: column === "Expense" && $("#rev-subtype").value === "Operating Expense" ? $("#rev-opcat").value : null,
+      amount,
+      description: $("#rev-desc").value.trim() || "Untitled entry",
+      language: currentLanguage,
+      isCommissionNegative: column === "Commission" ? Boolean(pendingCategorization?.isCommissionNegative) : null,
+      createdAt: new Date().toISOString(),
+    };
+    transactions.push(tx);
+    saveTransactions();
+    reviewSheet.hidden = true;
+    pendingCategorization = null;
+    confirmText.value = "";
+    showToast("Entry saved.");
+  });
+
+  // ===== Dashboard =====
+  function startOfWeek(d) {
+    const date = new Date(d);
+    const day = date.getDay(); // 0 = Sunday
+    const diff = (day === 0 ? 6 : day - 1); // Monday as start of week
+    date.setDate(date.getDate() - diff);
+    date.setHours(0, 0, 0, 0);
+    return date;
+  }
+
+  function getRangeBounds() {
+    const now = new Date();
+    if (dashboardRange === "today") {
+      const iso = todayISO();
+      return [iso, iso];
+    }
+    if (dashboardRange === "week") {
+      const start = startOfWeek(now);
+      return [start.toISOString().slice(0, 10), todayISO()];
+    }
+    if (dashboardRange === "month") {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      return [start.toISOString().slice(0, 10), todayISO()];
+    }
+    // custom
+    const from = $("#range-from").value || todayISO();
+    const to = $("#range-to").value || todayISO();
+    return [from, to];
+  }
+
+  function txInRange(tx, from, to) {
+    return tx.date >= from && tx.date <= to;
+  }
+
+  function computeMetrics(txList) {
+    let income = 0, cogs = 0, taxes = 0, opex = 0, commissionNet = 0;
+    const opexByCategory = {};
+    const expenseBySubtype = { "Raw Materials / COGS": 0, "Taxes": 0, "Operating Expense": 0 };
+
+    for (const tx of txList) {
+      if (tx.column === "Income") {
+        income += tx.amount;
+      } else if (tx.column === "Commission") {
+        commissionNet += tx.isCommissionNegative ? -tx.amount : tx.amount;
+      } else if (tx.column === "Expense") {
+        if (tx.subType === "Raw Materials / COGS") cogs += tx.amount;
+        else if (tx.subType === "Taxes") taxes += tx.amount;
+        else if (tx.subType === "Operating Expense") {
+          opex += tx.amount;
+          const cat = tx.operatingCategory || "Misc";
+          opexByCategory[cat] = (opexByCategory[cat] || 0) + tx.amount;
+        }
+        expenseBySubtype[tx.subType] = (expenseBySubtype[tx.subType] || 0) + tx.amount;
+      }
+    }
+
+    const grossProfit = income - cogs;
+    const netProfit = grossProfit - opex - taxes + commissionNet;
+    const totalExpenses = cogs + taxes + opex;
+
+    return { income, cogs, taxes, opex, commissionNet, opexByCategory, expenseBySubtype, grossProfit, netProfit, totalExpenses };
+  }
+
+  $$(".range-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      dashboardRange = pill.dataset.range;
+      $$(".range-pill").forEach((p) => p.classList.toggle("is-active", p === pill));
+      $("#custom-range").hidden = dashboardRange !== "custom";
+      renderDashboard();
+    });
+  });
+  $("#range-from").addEventListener("change", renderDashboard);
+  $("#range-to").addEventListener("change", renderDashboard);
+
+  function animateNumber(el, target, formatter) {
+    const start = 0;
+    const duration = 500;
+    const startTime = performance.now();
+    function tick(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const value = start + (target - start) * eased;
+      el.textContent = formatter(value);
+      if (progress < 1) requestAnimationFrame(tick);
+      else el.textContent = formatter(target);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function renderDashboard() {
+    const [from, to] = getRangeBounds();
+    const inRange = transactions.filter((tx) => txInRange(tx, from, to));
+    const m = computeMetrics(inRange);
+
+    const plLabel = $("#pl-label");
+    const netEl = $("#net-profit-number");
+    plLabel.textContent = m.netProfit >= 0 ? "Profit" : "Loss";
+    netEl.classList.toggle("is-loss", m.netProfit < 0);
+    animateNumber(netEl, m.netProfit, formatCurrency);
+
+    animateNumber($("#stat-income"), m.income, formatCurrency);
+    animateNumber($("#stat-commission"), m.commissionNet, formatCurrency);
+    animateNumber($("#stat-gross"), m.grossProfit, formatCurrency);
+    animateNumber($("#stat-expenses"), m.totalExpenses, formatCurrency);
+
+    renderPieChart(m.expenseBySubtype);
+  }
+
+  function renderPieChart(expenseBySubtype) {
+    const labels = Object.keys(expenseBySubtype).filter((k) => expenseBySubtype[k] > 0);
+    const data = labels.map((k) => expenseBySubtype[k]);
+    const canvas = $("#expense-pie");
+    const emptyNote = $("#pie-empty");
+
+    if (labels.length === 0) {
+      canvas.style.display = "none";
+      emptyNote.hidden = false;
+      if (pieChart) { pieChart.destroy(); pieChart = null; }
+      return;
+    }
+    canvas.style.display = "block";
+    emptyNote.hidden = true;
+
+    const colors = { "Raw Materials / COGS": "#00E6A0", "Taxes": "#E8B84B", "Operating Expense": "#B892FF" };
+
+    if (pieChart) pieChart.destroy();
+    pieChart = new Chart(canvas.getContext("2d"), {
+      type: "doughnut",
+      data: {
+        labels,
+        datasets: [{ data, backgroundColor: labels.map((l) => colors[l] || "#8D9096"), borderWidth: 0 }],
+      },
+      options: {
+        plugins: {
+          legend: { position: "bottom", labels: { color: "#F2F3F0", font: { family: "Inter", size: 12 }, padding: 14 } },
+        },
+        cutout: "62%",
+      },
+    });
+  }
+
+  // ===== Transaction Log =====
+  $("#log-from").addEventListener("change", renderLog);
+  $("#log-to").addEventListener("change", renderLog);
+  $("#log-column-filter").addEventListener("change", () => {
+    $("#log-subtype-filter").disabled = $("#log-column-filter").value !== "Expense";
+    renderLog();
+  });
+  $("#log-subtype-filter").addEventListener("change", renderLog);
+
+  function renderLog() {
+    const from = $("#log-from").value;
+    const to = $("#log-to").value;
+    const column = $("#log-column-filter").value;
+    const subType = $("#log-subtype-filter").value;
+
+    let list = [...transactions];
+    if (from) list = list.filter((tx) => tx.date >= from);
+    if (to) list = list.filter((tx) => tx.date <= to);
+    if (column) list = list.filter((tx) => tx.column === column);
+    if (subType) list = list.filter((tx) => tx.subType === subType);
+    list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt.localeCompare(a.createdAt)));
+
+    const container = $("#tx-list");
+    const emptyNote = $("#log-empty");
+    container.innerHTML = "";
+
+    if (list.length === 0) {
+      emptyNote.hidden = false;
+      return;
+    }
+    emptyNote.hidden = true;
+
+    for (const tx of list) {
+      const row = document.createElement("div");
+      row.className = "tx-row";
+      const amountClass = tx.column === "Income" ? "is-income" : tx.column === "Expense" ? "is-expense" : "is-commission";
+      const sign = tx.column === "Expense" ? "-" : (tx.column === "Commission" && tx.isCommissionNegative ? "-" : "+");
+      const tagText = tx.column === "Expense" ? `${tx.subType}${tx.operatingCategory ? " · " + tx.operatingCategory : ""}` : tx.column;
+
+      row.innerHTML = `
+        <div class="tx-main">
+          <span class="tx-desc">${escapeHtml(tx.description)}</span>
+          <span class="tx-meta">${tx.date} · ${LANG_NAMES[tx.language] || tx.language}</span>
+          <span class="tag">${escapeHtml(tagText)}</span>
+        </div>
+        <span class="tx-amount ${amountClass}">${sign}${formatCurrency(tx.amount)}</span>
+        <button class="tx-del" data-id="${tx.id}" aria-label="Delete entry">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    container.querySelectorAll(".tx-del").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        transactions = transactions.filter((t) => t.id !== btn.dataset.id);
+        saveTransactions();
+        renderLog();
+      });
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ===== Ledger =====
+  function renderLedger() {
+    const m = computeMetrics(transactions);
+    const container = $("#ledger-body");
+    container.innerHTML = "";
+
+    container.appendChild(ledgerGroup("Income", m.income));
+    container.appendChild(ledgerGroup("Commission", m.commissionNet));
+
+    const expenseGroup = ledgerGroup("Expense", m.totalExpenses);
+    const subWrap = document.createElement("div");
+    subWrap.innerHTML = `
+      <div class="ledger-sub"><span>Raw Materials / COGS</span><strong>${formatCurrency(m.cogs)}</strong></div>
+      <div class="ledger-sub"><span>Taxes</span><strong>${formatCurrency(m.taxes)}</strong></div>
+      <div class="ledger-sub"><span>Operating Expense</span><strong>${formatCurrency(m.opex)}</strong></div>
+    `;
+    expenseGroup.appendChild(subWrap);
+    container.appendChild(expenseGroup);
+  }
+
+  function ledgerGroup(title, total) {
+    const div = document.createElement("div");
+    div.className = "ledger-group";
+    const header = document.createElement("div");
+    header.className = "ledger-group-title";
+    header.innerHTML = `<span>${title}</span><span class="ledger-group-total">${formatCurrency(total)}</span>`;
+    div.appendChild(header);
+    return div;
+  }
+
+  // ===== Init =====
+  switchView("home");
+})();
+</script>
+</body>
+</html>
